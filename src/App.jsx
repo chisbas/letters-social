@@ -13,7 +13,13 @@ function App() {
   function handleLike(id) {
     setPosts((previousPosts) =>
       previousPosts.map((post) =>
-        post.id === id ? { ...post, likes: post.likes + 1 } : post,
+        post.id === id
+          ? {
+              ...post,
+              liked: !post.liked,
+              likes: post.likes + (post.liked ? -1 : 1),
+            }
+          : post,
       ),
     )
   }

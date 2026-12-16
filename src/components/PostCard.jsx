@@ -10,8 +10,13 @@ function PostCard({ post, onLike }) {
       <p className="post-content">{post.content}</p>
       <div className="post-actions">
         <span>{post.likes} lượt thích</span>
-        <button type="button" onClick={() => onLike(post.id)}>
-          Thích
+        <button
+          className={post.liked ? 'like-button is-liked' : 'like-button'}
+          type="button"
+          aria-pressed={post.liked}
+          onClick={() => onLike(post.id)}
+        >
+          {post.liked ? 'Hủy thích' : 'Thích'}
         </button>
       </div>
     </article>

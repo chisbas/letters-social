@@ -5,6 +5,7 @@ export const initialPosts = [
     time: '08:30',
     content: 'Hôm nay bắt đầu học React!',
     likes: 4,
+    liked: false,
   },
   {
     id: 2,
@@ -12,6 +13,7 @@ export const initialPosts = [
     time: '09:15',
     content: 'Mình vừa tạo Component đầu tiên.',
     likes: 7,
+    liked: false,
   },
   {
     id: 3,
@@ -19,6 +21,7 @@ export const initialPosts = [
     time: '10:00',
     content: 'Props giúp tái sử dụng giao diện.',
     likes: 2,
+    liked: false,
   },
   {
     id: 4,
@@ -26,6 +29,7 @@ export const initialPosts = [
     time: '11:20',
     content: 'State thay đổi, giao diện cập nhật.',
     likes: 9,
+    liked: false,
   },
   {
     id: 5,
@@ -33,5 +37,6 @@ export const initialPosts = [
     time: '13:45',
     content: 'Cùng xây dựng Letters Social Mini!',
     likes: 3,
+    liked: false,
   },
 ]

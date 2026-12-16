@@ -4,8 +4,8 @@
 
 body {
   margin: 0;
-  background: #f1f5f9;
-  color: #1e293b;
+  background: #f8f6ef;
+  color: #24342b;
   font-family: Arial, sans-serif;
 }
 
@@ -13,30 +13,37 @@ button {
   border: 0;
   border-radius: 8px;
   padding: 10px 15px;
-  background: #2563eb;
+  background: #1f6b45;
   color: white;
   cursor: pointer;
   font: inherit;
 }
 
 button:hover {
-  background: #1d4ed8;
+  background: #185638;
 }
 
 button:focus-visible {
-  outline: 3px solid #93c5fd;
+  outline: 3px solid #d6b45c;
   outline-offset: 2px;
 }
 
 .header {
   padding: 22px;
-  background: #2563eb;
+  border-bottom: 4px solid #d6b45c;
+  background: linear-gradient(135deg, #14532d, #1f6b45);
   color: white;
   text-align: center;
 }
 
 .header h1 {
   margin: 0 0 8px;
+}
+
+.header h1::before,
+.header h1::after {
+  color: #f3d37a;
+  content: ' ✦ ';
 }
 
 .header p {
@@ -52,6 +59,11 @@ button:focus-visible {
 
 .feed-toggle {
   display: block;
+  background: #b8323e;
+}
+
+.feed-toggle:hover {
+  background: #962632;
 }
 
 .feed {
@@ -65,9 +77,11 @@ button:focus-visible {
 .post-card {
   margin: 14px 0;
   padding: 18px;
+  border: 1px solid #e7e1d3;
+  border-top: 3px solid #1f6b45;
   border-radius: 12px;
   background: white;
-  box-shadow: 0 2px 8px #0001;
+  box-shadow: 0 2px 8px #24342b12;
 }
 
 .post-meta,
@@ -87,9 +101,19 @@ button:focus-visible {
   margin: 16px 0;
 }
 
+.like-button.is-liked {
+  background: #b8323e;
+}
+
+.like-button.is-liked:hover {
+  background: #962632;
+}
+
 .footer {
   padding: 20px;
-  background: #e2e8f0;
+  border-top: 1px solid #d6b45c;
+  background: #e4eee6;
+  color: #14532d;
   text-align: center;
 }
 
