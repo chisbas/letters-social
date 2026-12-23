@@ -7,8 +7,49 @@ import NewsFeed from './components/NewsFeed'
 import { clearSession, getCurrentAccount } from './api/accounts'
 import { initialPosts, POST_TOPICS } from './data/posts'
 
+const POSTS_STORAGE_KEY = 'letters-social:posts'
+
+function isStoredPost(post) {
+  return (
+    post !== null &&
+    typeof post === 'object' &&
+    Number.isFinite(post.id) &&
+    typeof post.author === 'string' &&
+    typeof post.time === 'string' &&
+    typeof post.content === 'string' &&
+    POST_TOPICS.includes(post.topic) &&
+    Number.isInteger(post.likes) &&
+    post.likes >= 0 &&
+    typeof post.liked === 'boolean'
+  )
+}
+
+function readStoredPosts() {
+  try {
+    const savedPosts = window.localStorage.getItem(POSTS_STORAGE_KEY)
+    if (savedPosts === null) return { posts: initialPosts, error: '' }
+
+    const parsedPosts = JSON.parse(savedPosts)
+    if (Array.isArray(parsedPosts) && parsedPosts.every(isStoredPost)) {
+      return { posts: parsedPosts, error: '' }
+    }
+
+    return {
+      posts: initialPosts,
+      error: 'Dữ liệu bài viết đã lưu không hợp lệ. Đang dùng dữ liệu mẫu.',
+    }
+  } catch {
+    return {
+      posts: initialPosts,
+      error: 'Không thể đọc dữ liệu bài viết đã lưu. Đang dùng dữ liệu mẫu.',
+    }
+  }
+}
+
 function App() {
-  const [posts, setPosts] = useState(initialPosts)
+  const [restoredPosts] = useState(readStoredPosts)
+  const [posts, setPosts] = useState(restoredPosts.posts)
+  const [postStorageError, setPostStorageError] = useState(restoredPosts.error)
   const [showFeed, setShowFeed] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [selectedTopic, setSelectedTopic] = useState('Tất cả')
@@ -21,6 +62,20 @@ function App() {
       (selectedTopic === 'Tất cả' || post.topic === selectedTopic) &&
       (!likedOnly || post.liked),
   )
+
+  function savePosts(nextPosts) {
+    try {
+      window.localStorage.setItem(
+        POSTS_STORAGE_KEY,
+        JSON.stringify(nextPosts),
+      )
+      setPostStorageError('')
+    } catch {
+      setPostStorageError(
+        'Không thể lưu bài viết vào trình duyệt. Các thay đổi có thể mất khi tải lại trang.',
+      )
+    }
+  }
 
   useEffect(() => {
     let isCurrent = true
@@ -48,17 +103,17 @@ function App() {
   }, [])
 
   function handleLike(id) {
-    setPosts((previousPosts) =>
-      previousPosts.map((post) =>
-        post.id === id
-          ? {
-              ...post,
-              liked: !post.liked,
-              likes: post.likes + (post.liked ? -1 : 1),
-            }
-          : post,
-      ),
+    const nextPosts = posts.map((post) =>
+      post.id === id
+        ? {
+            ...post,
+            liked: !post.liked,
+            likes: post.likes + (post.liked ? -1 : 1),
+          }
+        : post,
     )
+    setPosts(nextPosts)
+    savePosts(nextPosts)
   }
 
   function handleAddPost(postData) {
@@ -74,7 +129,9 @@ function App() {
       liked: false,
     }
 
-    setPosts((previousPosts) => [newPost, ...previousPosts])
+    const nextPosts = [newPost, ...posts]
+    setPosts(nextPosts)
+    savePosts(nextPosts)
   }
 
   function handleLogin(nextAccount) {
@@ -104,6 +161,11 @@ function App() {
     <>
       <Header account={account} onLogout={handleLogout} />
       <main className="page">
+        {postStorageError && (
+          <p className="form-notice is-error" role="alert">
+            {postStorageError}
+          </p>
+        )}
         {isCheckingSession ? (
           <div className="loading-panel" role="status">
             Đang kiểm tra phiên đăng nhập...

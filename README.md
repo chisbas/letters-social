@@ -20,6 +20,8 @@ npm run dev
 - Ẩn/hiện biểu mẫu đăng bài và bảng tin; thông báo khi bảng tin không có bài.
 - Xem thêm/thu gọn bài dài, lọc theo chủ đề hoặc chỉ xem bài đã thích; có thể
   thích và bỏ thích bài viết.
+- Bài viết và trạng thái thích được lưu trong trình duyệt, vẫn còn sau khi tải
+  lại trang trên cùng trình duyệt/thiết bị.
 - Đăng ký/đăng nhập qua API local khi phát triển; trên bản static, tài khoản
   được lưu riêng trong `localStorage` của trình duyệt.
 - Tiêu đề tab đồng bộ với số lượng bài viết.
