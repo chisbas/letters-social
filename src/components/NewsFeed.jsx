@@ -12,9 +12,15 @@ function NewsFeed({ posts, onLike }) {
   return (
     <section className="feed">
       <h2>Bảng tin ({posts.length} bài viết)</h2>
-      {posts.map((post) => (
-        <PostCard key={post.id} post={post} onLike={onLike} />
-      ))}
+      {posts.length === 0 ? (
+        <p className="empty-feed">
+          Chưa có bài viết nào. Hãy đăng bài viết đầu tiên!
+        </p>
+      ) : (
+        posts.map((post) => (
+          <PostCard key={post.id} post={post} onLike={onLike} />
+        ))
+      )}
     </section>
   )
 }
