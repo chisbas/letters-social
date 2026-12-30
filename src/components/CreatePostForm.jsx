@@ -7,12 +7,18 @@ function sanitizeText(rawText) {
   return rawText.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
 }
 
-function CreatePostForm({ authorName, onAddPost }) {
+function CreatePostForm({
+  authorName,
+  onAddPost,
+  isSubmitting,
+  location,
+  onRemoveLocation,
+}) {
   const [topic, setTopic] = useState(POST_TOPICS[0])
   const [content, setContent] = useState('')
   const [errors, setErrors] = useState({})
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
 
     const cleanAuthor = sanitizeText(authorName)
@@ -34,7 +40,14 @@ function CreatePostForm({ authorName, onAddPost }) {
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
 
-    onAddPost({ author: cleanAuthor, topic, content: cleanContent })
+    const wasAdded = await onAddPost({
+      author: cleanAuthor,
+      topic,
+      content: cleanContent,
+      ...(location ? { location } : {}),
+    })
+    if (!wasAdded) return
+
     setTopic(POST_TOPICS[0])
     setContent('')
     setErrors({})
@@ -51,7 +64,12 @@ function CreatePostForm({ authorName, onAddPost }) {
           ✦
         </span>
       </div>
-      <form className="post-form" noValidate onSubmit={handleSubmit}>
+      <form
+        className="post-form"
+        noValidate
+        onSubmit={handleSubmit}
+        aria-busy={isSubmitting}
+      >
         <div className="form-group">
           <label htmlFor="post-author">Tên tác giả</label>
           <input
@@ -110,10 +128,25 @@ function CreatePostForm({ authorName, onAddPost }) {
             </small>
           )}
         </div>
+        {location && (
+          <div className="attached-location">
+            <p>
+              Đã đính kèm vị trí: {location.lat.toFixed(5)},{' '}
+              {location.lng.toFixed(5)}
+            </p>
+            <button
+              className="read-more-button"
+              type="button"
+              onClick={onRemoveLocation}
+            >
+              Bỏ vị trí
+            </button>
+          </div>
+        )}
         <div className="form-submit-row">
           <span className="form-hint">Bài viết sẽ xuất hiện ngay trên bảng tin.</span>
-          <button className="primary-button" type="submit">
-            Đăng bài
+          <button className="primary-button" type="submit" disabled={isSubmitting}>
+            {isSubmitting ? 'Đang gửi...' : 'Đăng bài'}
           </button>
         </div>
       </form>

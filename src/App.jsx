@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import AuthForm from './components/AuthForm'
 import CreatePostForm from './components/CreatePostForm'
 import Footer from './components/Footer'
@@ -6,7 +6,9 @@ import Header from './components/Header'
 import NewsFeed from './components/NewsFeed'
 import { clearSession, getCurrentAccount } from './api/accounts'
 import { initialPosts, POST_TOPICS } from './data/posts'
+import { getPosts, sendPost } from './services/postService'
 
+const MapView = lazy(() => import('./components/MapView'))
 const POSTS_STORAGE_KEY = 'letters-social:posts'
 
 function isStoredPost(post) {
@@ -20,7 +22,16 @@ function isStoredPost(post) {
     POST_TOPICS.includes(post.topic) &&
     Number.isInteger(post.likes) &&
     post.likes >= 0 &&
-    typeof post.liked === 'boolean'
+    typeof post.liked === 'boolean' &&
+    (post.location === undefined ||
+      (post.location !== null &&
+        typeof post.location === 'object' &&
+        Number.isFinite(post.location.lng) &&
+        post.location.lng >= -180 &&
+        post.location.lng <= 180 &&
+        Number.isFinite(post.location.lat) &&
+        post.location.lat >= -90 &&
+        post.location.lat <= 90))
   )
 }
 
@@ -46,28 +57,64 @@ function readStoredPosts() {
   }
 }
 
+function isApiPost(post) {
+  return typeof post.id === 'string' && post.id.startsWith('api-')
+}
+
+function mergeApiPosts(currentPosts, apiPosts) {
+  return [...currentPosts.filter((post) => !isApiPost(post)), ...apiPosts]
+}
+
+function normalizeSearchText(value) {
+  return value
+    .toLocaleLowerCase('vi')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+}
+
 function App() {
   const [restoredPosts] = useState(readStoredPosts)
   const [posts, setPosts] = useState(restoredPosts.posts)
+  const postsRef = useRef(restoredPosts.posts)
   const [postStorageError, setPostStorageError] = useState(restoredPosts.error)
   const [showFeed, setShowFeed] = useState(true)
   const [showForm, setShowForm] = useState(false)
+  const [selectedLocation, setSelectedLocation] = useState(null)
+  const [postLocation, setPostLocation] = useState(null)
   const [selectedTopic, setSelectedTopic] = useState('Tất cả')
   const [likedOnly, setLikedOnly] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
   const [account, setAccount] = useState(null)
   const [isCheckingSession, setIsCheckingSession] = useState(true)
   const [sessionError, setSessionError] = useState('')
+  const [isLoadingPosts, setIsLoadingPosts] = useState(true)
+  const [postLoadError, setPostLoadError] = useState('')
+  const [isSendingPost, setIsSendingPost] = useState(false)
+  const [sendPostError, setSendPostError] = useState('')
+  const normalizedSearchQuery = normalizeSearchText(searchQuery.trim())
   const filteredPosts = posts.filter(
     (post) =>
       (selectedTopic === 'Tất cả' || post.topic === selectedTopic) &&
-      (!likedOnly || post.liked),
+      (!likedOnly || post.liked) &&
+      (!normalizedSearchQuery ||
+        normalizeSearchText(
+          `${post.author} ${post.topic} ${post.content}`,
+        ).includes(normalizedSearchQuery)),
   )
 
   function savePosts(nextPosts) {
     try {
+      const storedPosts = nextPosts
+        .filter((post) => !isApiPost(post))
+        .map((post) => {
+          const storedPost = { ...post }
+          delete storedPost.location
+          return storedPost
+        })
       window.localStorage.setItem(
         POSTS_STORAGE_KEY,
-        JSON.stringify(nextPosts),
+        JSON.stringify(storedPosts),
       )
       setPostStorageError('')
     } catch {
@@ -76,6 +123,54 @@ function App() {
       )
     }
   }
+
+  async function loadApiPosts(signal) {
+    setIsLoadingPosts(true)
+    setPostLoadError('')
+
+    try {
+      const apiPosts = await getPosts(signal)
+      const nextPosts = mergeApiPosts(postsRef.current, apiPosts)
+      postsRef.current = nextPosts
+      setPosts(nextPosts)
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'AbortError')) {
+        setPostLoadError(
+          error instanceof Error ? error.message : 'Không tải được bài viết',
+        )
+      }
+    } finally {
+      if (!signal?.aborted) setIsLoadingPosts(false)
+    }
+  }
+
+  useEffect(() => {
+    const controller = new AbortController()
+    async function loadInitialPosts() {
+      try {
+        const apiPosts = await getPosts(controller.signal)
+        if (!controller.signal.aborted) {
+          const nextPosts = mergeApiPosts(postsRef.current, apiPosts)
+          postsRef.current = nextPosts
+          setPosts(nextPosts)
+        }
+      } catch (error) {
+        if (
+          !controller.signal.aborted &&
+          !(error instanceof Error && error.name === 'AbortError')
+        ) {
+          setPostLoadError(
+            error instanceof Error ? error.message : 'Không tải được bài viết',
+          )
+        }
+      } finally {
+        if (!controller.signal.aborted) setIsLoadingPosts(false)
+      }
+    }
+
+    loadInitialPosts()
+    return () => controller.abort()
+  }, [])
 
   useEffect(() => {
     let isCurrent = true
@@ -103,7 +198,7 @@ function App() {
   }, [])
 
   function handleLike(id) {
-    const nextPosts = posts.map((post) =>
+    const nextPosts = postsRef.current.map((post) =>
       post.id === id
         ? {
             ...post,
@@ -112,26 +207,47 @@ function App() {
           }
         : post,
     )
+    postsRef.current = nextPosts
     setPosts(nextPosts)
     savePosts(nextPosts)
   }
 
-  function handleAddPost(postData) {
-    const now = new Date()
-    const newPost = {
-      id: Date.now(),
-      ...postData,
-      time: now.toLocaleTimeString('vi-VN', {
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-      likes: 0,
-      liked: false,
-    }
+  async function handleAddPost(postData) {
+    setIsSendingPost(true)
+    setSendPostError('')
 
-    const nextPosts = [newPost, ...posts]
-    setPosts(nextPosts)
-    savePosts(nextPosts)
+    try {
+      await sendPost(postData)
+      const now = new Date()
+      const newPost = {
+        id: Date.now(),
+        ...postData,
+        time: now.toLocaleTimeString('vi-VN', {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+        likes: 0,
+        liked: false,
+      }
+
+      const nextPosts = [newPost, ...postsRef.current]
+      postsRef.current = nextPosts
+      setPosts(nextPosts)
+      savePosts(nextPosts)
+      setShowForm(false)
+      setPostLocation(null)
+      setShowFeed(true)
+      setSelectedTopic('Tất cả')
+      setLikedOnly(false)
+      return true
+    } catch (error) {
+      setSendPostError(
+        error instanceof Error ? error.message : 'Gửi bài viết thất bại',
+      )
+      return false
+    } finally {
+      setIsSendingPost(false)
+    }
   }
 
   function handleLogin(nextAccount) {
@@ -143,6 +259,8 @@ function App() {
     try {
       await clearSession()
       setAccount(null)
+      setSelectedLocation(null)
+      setPostLocation(null)
       setSessionError('')
     } catch (error) {
       setSessionError(
@@ -157,9 +275,16 @@ function App() {
     document.title = `Letters Social - ${posts.length} bài viết`
   }, [posts.length])
 
+  const apiPostCount = posts.filter(isApiPost).length
+
   return (
     <>
-      <Header account={account} onLogout={handleLogout} />
+      <Header
+        account={account}
+        onLogout={handleLogout}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+      />
       <main className="page">
         {postStorageError && (
           <p className="form-notice is-error" role="alert">
@@ -186,24 +311,64 @@ function App() {
               {showForm ? 'Đóng biểu mẫu' : 'Tạo bài viết'}
             </button>
             {showForm && (
-              <CreatePostForm
-                authorName={account.name}
-                onAddPost={handleAddPost}
-              />
+              <>
+                {isSendingPost && (
+                  <p className="loading-panel" role="status">
+                    Đang gửi bài viết...
+                  </p>
+                )}
+                {sendPostError && (
+                  <p className="form-notice is-error" role="alert">
+                    {sendPostError}
+                  </p>
+                )}
+                <CreatePostForm
+                  authorName={account.name}
+                  onAddPost={handleAddPost}
+                  isSubmitting={isSendingPost}
+                  location={postLocation}
+                  onRemoveLocation={() => setPostLocation(null)}
+                />
+              </>
             )}
             <div className="feed-toolbar">
-              <div>
+              <div className="feed-toolbar-copy">
                 <span className="eyebrow">TIN MỚI NHẤT</span>
                 <p>Những chia sẻ từ cộng đồng lớp học</p>
+                <p>
+                  Bài API: {apiPostCount} · Bài cục bộ:{' '}
+                  {posts.length - apiPostCount}
+                </p>
               </div>
-              <button
-                className="secondary-button"
-                type="button"
-                onClick={() => setShowFeed((isVisible) => !isVisible)}
-              >
-                {showFeed ? 'Ẩn bảng tin' : 'Hiện bảng tin'}
-              </button>
+              <div className="feed-toolbar-buttons">
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() => loadApiPosts()}
+                  disabled={isLoadingPosts}
+                >
+                  {isLoadingPosts ? 'Đang tải...' : 'Tải lại từ API'}
+                </button>
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() => setShowFeed((isVisible) => !isVisible)}
+                  aria-expanded={showFeed}
+                >
+                  {showFeed ? 'Ẩn bảng tin' : 'Hiện bảng tin'}
+                </button>
+              </div>
             </div>
+            {isLoadingPosts && (
+              <p className="loading-panel" role="status">
+                Đang tải bài viết từ API...
+              </p>
+            )}
+            {postLoadError && (
+              <p className="form-notice is-error" role="alert">
+                {postLoadError}. Đang dùng dữ liệu hiện có.
+              </p>
+            )}
             {showFeed && (
               <>
                 <div className="feed-filters">
@@ -229,7 +394,15 @@ function App() {
                     Chỉ xem bài đã thích
                   </label>
                 </div>
-                <NewsFeed posts={filteredPosts} onLike={handleLike} />
+                <NewsFeed
+                  posts={filteredPosts}
+                  onLike={handleLike}
+                  emptyMessage={
+                    searchQuery.trim()
+                      ? 'Không tìm thấy bài viết phù hợp.'
+                      : 'Chưa có bài viết nào. Hãy đăng bài viết đầu tiên!'
+                  }
+                />
               </>
             )}
           </>
@@ -252,7 +425,56 @@ function App() {
           </>
         )}
       </main>
-      <Footer />
+      <Footer>
+        {account && !isCheckingSession && (
+          <section
+            className="footer-map"
+            id="community-map"
+            aria-labelledby="community-map-title"
+          >
+            <div className="section-heading">
+              <div>
+                <span className="eyebrow">CÙNG KHÁM PHÁ</span>
+                <h2 id="community-map-title">Bản đồ cộng đồng</h2>
+              </div>
+            </div>
+            <Suspense
+              fallback={
+                <p className="loading-panel" role="status">
+                  Đang tải bản đồ...
+                </p>
+              }
+            >
+              <MapView
+                onLocationChange={setSelectedLocation}
+                selectedLocation={selectedLocation}
+              />
+            </Suspense>
+            {selectedLocation ? (
+              <div className="map-location-row">
+                <p>
+                  Đã chọn: {selectedLocation.lat.toFixed(5)},{' '}
+                  {selectedLocation.lng.toFixed(5)}
+                </p>
+                <button
+                  className="primary-button"
+                  type="button"
+                  onClick={() => {
+                    setPostLocation(selectedLocation)
+                    setShowForm(true)
+                  }}
+                >
+                  Sử dụng vị trí này cho bài đăng
+                </button>
+              </div>
+            ) : import.meta.env.VITE_MAPBOX_TOKEN ? (
+              <p className="map-hint">
+                Nhấn vào bản đồ hoặc tìm địa điểm để chọn vị trí.
+              </p>
+            ) : null}
+          </section>
+        )}
+      </Footer>
     </>
   )
 }

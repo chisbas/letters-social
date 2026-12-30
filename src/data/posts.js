@@ -1,4 +1,10 @@
-export const POST_TOPICS = ['React', 'JavaScript', 'UI/UX', 'Chia sẻ học tập']
+export const POST_TOPICS = [
+  'React',
+  'JavaScript',
+  'UI/UX',
+  'Chia sẻ học tập',
+  'Công nghệ',
+]
 
 export const initialPosts = [
   {

@@ -10,6 +10,35 @@ npm install
 npm run dev
 ```
 
+## Deploy GitHub Pages
+
+Workflow sẽ build và publish bằng GitHub Pages Actions, không đẩy bundle
+Mapbox (có public token) lên nhánh `gh-pages`.
+
+1. Trong **Settings → Pages**, chọn nguồn **GitHub Actions**.
+2. Trong **Settings → Secrets and variables → Actions → Variables**, thêm
+   `VITE_MAPBOX_TOKEN` với public token bắt đầu bằng `pk.`.
+3. Commit các thay đổi vào `main`, sau đó chạy `npm run deploy` để push nhánh.
+   GitHub Actions sẽ tự build và publish.
+
+`npm run deploy` chỉ push các thay đổi đã commit, không tự commit file cục bộ.
+Không đưa `.env.local` lên Git.
+
+## Bản đồ cộng đồng
+
+Ứng dụng dùng Mapbox GL JS và Mapbox Geocoder để chọn hoặc tìm địa điểm. Tạo
+`.env.local` ở thư mục gốc và cấu hình public access token:
+
+```env
+VITE_MAPBOX_TOKEN=pk.DAN_PUBLIC_TOKEN_CUA_BAN
+```
+
+Tạo public token trong [Mapbox account](https://account.mapbox.com/access-tokens/).
+Khởi động lại `npm run dev` sau khi cấu hình token. Không dùng secret token ở
+frontend; public token có thể xuất hiện trong trình duyệt, nên hãy giới hạn URL
+được phép và theo dõi mức sử dụng trong tài khoản Mapbox. Khi chưa có token,
+bản đồ hiển thị thông báo hướng dẫn, các tính năng khác vẫn hoạt động.
+
 ## Tính năng
 
 - Đăng ký bằng email, mật khẩu, họ tên và số điện thoại; sau khi đăng ký sẽ tự
@@ -25,6 +54,15 @@ npm run dev
 - Đăng ký/đăng nhập qua API local khi phát triển; trên bản static, tài khoản
   được lưu riêng trong `localStorage` của trình duyệt.
 - Tiêu đề tab đồng bộ với số lượng bài viết.
+- Bài viết mẫu và bài đăng trong ứng dụng được giữ cục bộ; bảng tin bổ sung
+  bài từ JSONPlaceholder, có thể tải lại, lọc và thích như các bài khác.
+- Bài đăng được gửi bằng POST tới JSONPlaceholder để mô phỏng API; dịch vụ này
+  không lưu dữ liệu vĩnh viễn. Bài đăng vẫn được giữ trong `localStorage` của
+  trình duyệt để tiếp tục hiển thị trong ứng dụng.
+- Bản đồ cộng đồng TP.HCM hỗ trợ chọn vị trí bằng thao tác nhấn hoặc tìm kiếm.
+  Bản đồ tự hiển thị dạng khung nhỏ trong footer sau khi đăng nhập. Vị trí có
+  thể đính kèm vào bài viết và hiển thị trên bảng tin; vị trí chỉ được giữ trong
+  state phiên hiện tại, không gửi/lưu ở API hoặc `localStorage`.
 
 API local được cài bằng middleware của Vite và chỉ hoạt động với `npm run dev`.
 Khi chạy local, tài khoản lưu trong `src/data/accounts.js` và mật khẩu được băm
