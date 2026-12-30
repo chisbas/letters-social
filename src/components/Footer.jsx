@@ -50,6 +50,13 @@ function Footer({ children }) {
   const feedbackRef = useRef(null);
   const [notice, setNotice] = useState("");
   const hasMap = Boolean(children);
+  const features = [
+    "Đăng bài & chia sẻ",
+    "Lọc chủ đề & bài đã thích",
+    "Đồng bộ JSONPlaceholder API",
+    "Chọn vị trí bằng Mapbox",
+  ];
+  const technologies = ["React 19 & Vite", "Mapbox GL JS", "GitHub Pages"];
 
   function handleFeedbackSubmit(event) {
     event.preventDefault();
@@ -70,9 +77,36 @@ function Footer({ children }) {
   return (
     <footer className="footer">
       <div className={hasMap ? "footer-inner has-map" : "footer-inner"}>
-        {children}
-        <div className="footer-info">
-          <p>© 2026 Letters Social Mini</p>
+        <section className="footer-brand">
+          <div className="footer-brand-heading">
+            <span className="footer-brand-mark" aria-hidden="true">
+              L
+            </span>
+            <span>
+              <strong>Letters Social</strong>
+              <small>Mini 4.1 · Môn Ứng dụng Web</small>
+            </span>
+          </div>
+          <p>
+            Không gian chia sẻ bài viết học tập gọn nhẹ, tích hợp tương tác,
+            đồng bộ API và chọn vị trí bằng Mapbox.
+          </p>
+        </section>
+        <section className="footer-column">
+          <h2>TÍNH NĂNG</h2>
+          <ul>
+            {features.map((feature) => (
+              <li key={feature}>{feature}</li>
+            ))}
+          </ul>
+        </section>
+        <section className="footer-column footer-tech">
+          <h2>CÔNG NGHỆ</h2>
+          <ul>
+            {technologies.map((technology) => (
+              <li key={technology}>{technology}</li>
+            ))}
+          </ul>
           <div className="footer-dev">
             <strong>Nhà phát triển</strong>
             <div className="footer-dev-links">
@@ -99,26 +133,35 @@ function Footer({ children }) {
               </div>
             </div>
           </div>
+        </section>
+        {children}
+      </div>
+      <div className="footer-bottom">
+        <p>© 2026 Letters Social Mini</p>
+        <div className="footer-feedback">
+          <form className="feedback-form" onSubmit={handleFeedbackSubmit}>
+            <label className="visually-hidden" htmlFor="quick-feedback">
+              Góp ý nhanh
+            </label>
+            <input
+              id="quick-feedback"
+              ref={feedbackRef}
+              placeholder="Góp ý nhanh cho lớp học..."
+              type="text"
+            />
+            <button className="secondary-button" type="submit">
+              Gửi góp ý
+            </button>
+          </form>
+          {notice && (
+            <p className="feedback-notice" role="status">
+              {notice}
+            </p>
+          )}
         </div>
-        <form className="feedback-form" onSubmit={handleFeedbackSubmit}>
-          <label className="visually-hidden" htmlFor="quick-feedback">
-            Góp ý nhanh
-          </label>
-          <input
-            id="quick-feedback"
-            ref={feedbackRef}
-            placeholder="Góp ý nhanh cho lớp học..."
-            type="text"
-          />
-          <button className="secondary-button" type="submit">
-            Gửi góp ý
-          </button>
-        </form>
-        {notice && (
-          <p className="feedback-notice" role="status">
-            {notice}
-          </p>
-        )}
+        <span className="footer-year">
+          <span aria-hidden="true">●</span> 2026 – 2027
+        </span>
       </div>
     </footer>
   );

@@ -152,6 +152,9 @@ function toPublicAccount(account) {
     email: account.email,
     name: account.name,
     phone: account.phone,
+    avatarUrl: account.avatarUrl || 'profile-avatar.svg',
+    bio: account.bio || 'Thành viên cộng đồng Letters Social.',
+    course: account.course || 'Ứng dụng Web',
   }
 }
 
@@ -236,6 +239,9 @@ function localAccountsApi() {
                 ...createPasswordHash(registration.password),
                 name: registration.name,
                 phone: registration.phone,
+                avatarUrl: 'profile-avatar.svg',
+                bio: 'Đang học tập và chia sẻ cùng cộng đồng.',
+                course: 'Ứng dụng Web',
               }
               await writeAccounts([...accounts, savedAccount])
               return savedAccount

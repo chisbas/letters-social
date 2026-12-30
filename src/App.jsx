@@ -1,9 +1,12 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import AuthForm from './components/AuthForm'
 import CreatePostForm from './components/CreatePostForm'
+import FeedSidebar from './components/FeedSidebar'
 import Footer from './components/Footer'
 import Header from './components/Header'
 import NewsFeed from './components/NewsFeed'
+import ProfileSidebar from './components/ProfileSidebar'
+import ScrollToTopButton from './components/ScrollToTopButton'
 import { clearSession, getCurrentAccount } from './api/accounts'
 import { initialPosts, POST_TOPICS } from './data/posts'
 import { getPosts, sendPost } from './services/postService'
@@ -23,6 +26,7 @@ function isStoredPost(post) {
     Number.isInteger(post.likes) &&
     post.likes >= 0 &&
     typeof post.liked === 'boolean' &&
+    (post.authorEmail === undefined || typeof post.authorEmail === 'string') &&
     (post.location === undefined ||
       (post.location !== null &&
         typeof post.location === 'object' &&
@@ -84,6 +88,8 @@ function App() {
   const [postLocation, setPostLocation] = useState(null)
   const [selectedTopic, setSelectedTopic] = useState('Tất cả')
   const [likedOnly, setLikedOnly] = useState(false)
+  const [myPostsOnly, setMyPostsOnly] = useState(false)
+  const [sortMode, setSortMode] = useState('latest')
   const [searchQuery, setSearchQuery] = useState('')
   const [account, setAccount] = useState(null)
   const [isCheckingSession, setIsCheckingSession] = useState(true)
@@ -97,10 +103,16 @@ function App() {
     (post) =>
       (selectedTopic === 'Tất cả' || post.topic === selectedTopic) &&
       (!likedOnly || post.liked) &&
+      (!myPostsOnly ||
+        post.authorEmail === account?.email ||
+        post.author === account?.name) &&
       (!normalizedSearchQuery ||
         normalizeSearchText(
           `${post.author} ${post.topic} ${post.content}`,
         ).includes(normalizedSearchQuery)),
+  )
+  const displayedPosts = [...filteredPosts].sort((first, second) =>
+    sortMode === 'popular' ? second.likes - first.likes : 0,
   )
 
   function savePosts(nextPosts) {
@@ -222,6 +234,7 @@ function App() {
       const newPost = {
         id: Date.now(),
         ...postData,
+        authorEmail: account.email,
         time: now.toLocaleTimeString('vi-VN', {
           hour: '2-digit',
           minute: '2-digit',
@@ -239,6 +252,8 @@ function App() {
       setShowFeed(true)
       setSelectedTopic('Tất cả')
       setLikedOnly(false)
+      setMyPostsOnly(false)
+      setSortMode('latest')
       return true
     } catch (error) {
       setSendPostError(
@@ -261,6 +276,10 @@ function App() {
       setAccount(null)
       setSelectedLocation(null)
       setPostLocation(null)
+      setMyPostsOnly(false)
+      setLikedOnly(false)
+      setSortMode('latest')
+      setSelectedTopic('Tất cả')
       setSessionError('')
     } catch (error) {
       setSessionError(
@@ -285,7 +304,7 @@ function App() {
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
       />
-      <main className="page">
+      <main className={account ? 'page is-authenticated' : 'page'}>
         {postStorageError && (
           <p className="form-notice is-error" role="alert">
             {postStorageError}
@@ -302,109 +321,125 @@ function App() {
                 {sessionError}
               </p>
             )}
-            <button
-              className="secondary-button form-toggle"
-              type="button"
-              aria-expanded={showForm}
-              onClick={() => setShowForm((isVisible) => !isVisible)}
-            >
-              {showForm ? 'Đóng biểu mẫu' : 'Tạo bài viết'}
-            </button>
-            {showForm && (
-              <>
-                {isSendingPost && (
-                  <p className="loading-panel" role="status">
-                    Đang gửi bài viết...
-                  </p>
-                )}
-                {sendPostError && (
-                  <p className="form-notice is-error" role="alert">
-                    {sendPostError}
-                  </p>
-                )}
-                <CreatePostForm
-                  authorName={account.name}
-                  onAddPost={handleAddPost}
-                  isSubmitting={isSendingPost}
-                  location={postLocation}
-                  onRemoveLocation={() => setPostLocation(null)}
-                />
-              </>
-            )}
-            <div className="feed-toolbar">
-              <div className="feed-toolbar-copy">
-                <span className="eyebrow">TIN MỚI NHẤT</span>
-                <p>Những chia sẻ từ cộng đồng lớp học</p>
-                <p>
-                  Bài API: {apiPostCount} · Bài cục bộ:{' '}
-                  {posts.length - apiPostCount}
-                </p>
-              </div>
-              <div className="feed-toolbar-buttons">
+            <div className="content-layout">
+              <FeedSidebar
+                posts={posts}
+                selectedTopic={selectedTopic}
+                onTopicChange={setSelectedTopic}
+                sortMode={sortMode}
+                onSortChange={(mode) => {
+                  setSortMode(mode)
+                  setLikedOnly(false)
+                  setMyPostsOnly(false)
+                }}
+                likedOnly={likedOnly}
+                onLikedOnlyChange={(isLikedOnly) => {
+                  setLikedOnly(isLikedOnly)
+                  setMyPostsOnly(false)
+                }}
+                myPostsOnly={myPostsOnly}
+                onMyPostsChange={(isMyPostsOnly) => {
+                  setMyPostsOnly(isMyPostsOnly)
+                  setLikedOnly(false)
+                }}
+              />
+              <section className="content-main" aria-label="Bảng tin cộng đồng">
                 <button
-                  className="secondary-button"
+                  className="secondary-button form-toggle"
                   type="button"
-                  onClick={() => loadApiPosts()}
-                  disabled={isLoadingPosts}
+                  aria-expanded={showForm}
+                  onClick={() => setShowForm((isVisible) => !isVisible)}
                 >
-                  {isLoadingPosts ? 'Đang tải...' : 'Tải lại từ API'}
+                  {showForm ? 'Đóng biểu mẫu' : 'Tạo bài viết'}
                 </button>
-                <button
-                  className="secondary-button"
-                  type="button"
-                  onClick={() => setShowFeed((isVisible) => !isVisible)}
-                  aria-expanded={showFeed}
-                >
-                  {showFeed ? 'Ẩn bảng tin' : 'Hiện bảng tin'}
-                </button>
-              </div>
-            </div>
-            {isLoadingPosts && (
-              <p className="loading-panel" role="status">
-                Đang tải bài viết từ API...
-              </p>
-            )}
-            {postLoadError && (
-              <p className="form-notice is-error" role="alert">
-                {postLoadError}. Đang dùng dữ liệu hiện có.
-              </p>
-            )}
-            {showFeed && (
-              <>
-                <div className="feed-filters">
-                  <label htmlFor="topic-filter">Chủ đề:</label>
-                  <select
-                    id="topic-filter"
-                    value={selectedTopic}
-                    onChange={(event) => setSelectedTopic(event.target.value)}
-                  >
-                    <option value="Tất cả">Tất cả</option>
-                    {POST_TOPICS.map((topic) => (
-                      <option key={topic} value={topic}>
-                        {topic}
-                      </option>
-                    ))}
-                  </select>
-                  <label className="liked-filter">
-                    <input
-                      type="checkbox"
-                      checked={likedOnly}
-                      onChange={(event) => setLikedOnly(event.target.checked)}
+                {showForm && (
+                  <>
+                    {isSendingPost && (
+                      <p className="loading-panel" role="status">
+                        Đang gửi bài viết...
+                      </p>
+                    )}
+                    {sendPostError && (
+                      <p className="form-notice is-error" role="alert">
+                        {sendPostError}
+                      </p>
+                    )}
+                    <CreatePostForm
+                      authorName={account.name}
+                      onAddPost={handleAddPost}
+                      isSubmitting={isSendingPost}
+                      location={postLocation}
+                      onRemoveLocation={() => setPostLocation(null)}
                     />
-                    Chỉ xem bài đã thích
-                  </label>
+                  </>
+                )}
+                <div className="feed-toolbar">
+                  <div className="feed-toolbar-copy">
+                    <span className="eyebrow">
+                      {sortMode === 'popular' ? 'BÀI VIẾT NỔI BẬT' : 'TIN MỚI NHẤT'}
+                    </span>
+                    <p>Những chia sẻ từ cộng đồng lớp học</p>
+                    <p>
+                      Bài API: {apiPostCount} · Bài cục bộ:{' '}
+                      {posts.length - apiPostCount}
+                    </p>
+                  </div>
+                  <div className="feed-toolbar-buttons">
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      onClick={() => loadApiPosts()}
+                      disabled={isLoadingPosts}
+                    >
+                      {isLoadingPosts ? 'Đang tải...' : 'Tải lại từ API'}
+                    </button>
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      onClick={() => setShowFeed((isVisible) => !isVisible)}
+                      aria-expanded={showFeed}
+                    >
+                      {showFeed ? 'Ẩn bảng tin' : 'Hiện bảng tin'}
+                    </button>
+                  </div>
                 </div>
-                <NewsFeed
-                  posts={filteredPosts}
-                  onLike={handleLike}
-                  emptyMessage={
-                    searchQuery.trim()
-                      ? 'Không tìm thấy bài viết phù hợp.'
-                      : 'Chưa có bài viết nào. Hãy đăng bài viết đầu tiên!'
-                  }
-                />
-              </>
-            )}
+                {isLoadingPosts && (
+                  <p className="loading-panel" role="status">
+                    Đang tải bài viết từ API...
+                  </p>
+                )}
+                {postLoadError && (
+                  <p className="form-notice is-error" role="alert">
+                    {postLoadError}. Đang dùng dữ liệu hiện có.
+                  </p>
+                )}
+                {showFeed && (
+                  <NewsFeed
+                    posts={displayedPosts}
+                    onLike={handleLike}
+                    emptyMessage={
+                      normalizedSearchQuery
+                        ? 'Không tìm thấy bài viết phù hợp.'
+                        : myPostsOnly
+                          ? 'Bạn chưa đăng bài viết nào.'
+                          : 'Chưa có bài viết nào. Hãy đăng bài viết đầu tiên!'
+                    }
+                  />
+                )}
+              </section>
+              <ProfileSidebar
+                account={account}
+                posts={posts}
+                onShowAllPosts={() => {
+                  setSelectedTopic('Tất cả')
+                  setLikedOnly(false)
+                  setMyPostsOnly(true)
+                  setSortMode('latest')
+                  setSearchQuery('')
+                  setShowFeed(true)
+                }}
+              />
+            </div>
           </>
         ) : (
           <>
@@ -425,6 +460,7 @@ function App() {
           </>
         )}
       </main>
+      <ScrollToTopButton />
       <Footer>
         {account && !isCheckingSession && (
           <section

@@ -80,6 +80,9 @@ function toPublicAccount(account) {
     email: account.email,
     name: account.name,
     phone: account.phone,
+    avatarUrl: account.avatarUrl || 'profile-avatar.svg',
+    bio: account.bio || 'Thành viên cộng đồng Letters Social.',
+    course: account.course || 'Ứng dụng Web',
   }
 }
 
@@ -98,6 +101,9 @@ async function registerInBrowser({ email, password, name, phone }) {
     passwordHash: await hashLocalPassword(password, salt),
     name,
     phone,
+    avatarUrl: 'profile-avatar.svg',
+    bio: 'Đang học tập và chia sẻ cùng cộng đồng.',
+    course: 'Ứng dụng Web',
   }
   window.localStorage.setItem(
     LOCAL_ACCOUNTS_KEY,
