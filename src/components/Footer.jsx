@@ -27,13 +27,7 @@ const socialLinks = [
           stroke="currentColor"
           strokeWidth="1.8"
         />
-        <circle
-          cx="12"
-          cy="12"
-          r="4"
-          stroke="currentColor"
-          strokeWidth="1.8"
-        />
+        <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.8" />
         <circle cx="17.7" cy="6.4" r="1.1" fill="currentColor" />
       </svg>
     ),
@@ -80,7 +74,7 @@ function Footer({ children }) {
         <div className="footer-info">
           <p>© 2026 Letters Social Mini</p>
           <div className="footer-dev">
-            <strong>DEV</strong>
+            <strong>Nhà phát triển</strong>
             <div className="footer-dev-links">
               <a
                 href="https://github.com/chisbas/letters-social"
@@ -120,7 +114,11 @@ function Footer({ children }) {
             Gửi góp ý
           </button>
         </form>
-        {notice && <p className="feedback-notice" role="status">{notice}</p>}
+        {notice && (
+          <p className="feedback-notice" role="status">
+            {notice}
+          </p>
+        )}
       </div>
     </footer>
   );
