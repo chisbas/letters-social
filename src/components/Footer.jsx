@@ -55,6 +55,7 @@ const socialLinks = [
 function Footer({ children }) {
   const feedbackRef = useRef(null);
   const [notice, setNotice] = useState("");
+  const hasMap = Boolean(children);
 
   function handleFeedbackSubmit(event) {
     event.preventDefault();
@@ -74,7 +75,7 @@ function Footer({ children }) {
 
   return (
     <footer className="footer">
-      <div className="footer-inner">
+      <div className={hasMap ? "footer-inner has-map" : "footer-inner"}>
         {children}
         <div className="footer-info">
           <p>© 2026 Letters Social Mini</p>
